@@ -1,0 +1,4 @@
+# A change that touches only these path prefixes can ship as an application update.
+# Anything else, or an unknown file, ships with a system update.
+frontend/
+guided-tests/
