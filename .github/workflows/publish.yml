@@ -1,12 +1,14 @@
 name: publish
 # Starts when a merged change edits release.json. The job then waits for the
-# publisher's approval on the "stable" environment before it tags and releases.
+# publisher's approval on the "stable" environment. Only after that approval
+# does it receive the key that may create a version tag.
 on:
   push:
     branches: [main]
     paths: [release.json]
 permissions:
   contents: read
+concurrency: publish
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -15,10 +17,16 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.PUBLISH_DEPLOY_KEY }}
       - name: Tag and release exactly the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python3 -c 'import json; print(json.load(open("release.json"))["version"])')
           commit=$(python3 -c 'import json; print(json.load(open("release.json"))["tested_commit"])')
-          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$commit" --title "$version" --notes "Trial release of the tested commit $commit."
+          git merge-base --is-ancestor "$commit" origin/main
+          git tag "v$version" "$commit"
+          git push origin "refs/tags/v$version"
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$version" --notes "Trial release of the tested commit $commit."
