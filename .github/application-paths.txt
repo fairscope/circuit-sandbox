@@ -2,3 +2,4 @@
 # Anything else, or an unknown file, ships with a system update.
 frontend/
 guided-tests/
+os/
