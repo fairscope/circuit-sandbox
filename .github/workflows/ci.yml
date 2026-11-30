@@ -13,3 +13,37 @@ jobs:
       - uses: actions/checkout@v5
       - name: Fail when a file named FAIL exists
         run: test ! -e FAIL
+  kind:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Sort the change into application or system from the files it touches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # The list is read from the base branch, so a change cannot reclassify itself.
+          gh api "repos/$REPO/contents/.github/application-paths.txt?ref=$BASE" -H "Accept: application/vnd.github.raw" > paths.txt
+          gh api --paginate "repos/$REPO/pulls/$PR/files" -q '.[] | .filename, (.previous_filename // empty)' > files.txt
+          kind=application
+          while read -r f; do
+            ok=no
+            while read -r p; do
+              case "$p" in ''|'#'*) continue ;; esac
+              case "$f" in "$p"*) ok=yes ;; esac
+            done < paths.txt
+            if [ "$ok" = no ]; then
+              kind=system
+              echo "system because of: $f" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done < files.txt
+          echo "Update kind: $kind" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$kind" = application ]; then other=system; else other=application; fi
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=update-$kind" > /dev/null
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/update-$other" > /dev/null 2>&1 || true
