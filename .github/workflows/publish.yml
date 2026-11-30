@@ -1,0 +1,24 @@
+name: publish
+# Starts when a merged change edits release.json. The job then waits for the
+# publisher's approval on the "stable" environment before it tags and releases.
+on:
+  push:
+    branches: [main]
+    paths: [release.json]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: stable
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tag and release exactly the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("release.json"))["version"])')
+          commit=$(python3 -c 'import json; print(json.load(open("release.json"))["tested_commit"])')
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$commit" --title "$version" --notes "Trial release of the tested commit $commit."

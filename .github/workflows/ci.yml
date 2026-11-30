@@ -29,7 +29,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           # The list is read from the base branch, so a change cannot reclassify itself.
-          gh api "repos/$REPO/contents/.github/application-paths.txt?ref=$BASE" -H "Accept: application/vnd.github.raw" > paths.txt
+          # No list on the base branch means everything is system.
+          gh api "repos/$REPO/contents/.github/application-paths.txt?ref=$BASE" -H "Accept: application/vnd.github.raw" > paths.txt 2>/dev/null || : > paths.txt
           gh api --paginate "repos/$REPO/pulls/$PR/files" -q '.[] | .filename, (.previous_filename // empty)' > files.txt
           kind=application
           while read -r f; do
