@@ -1,0 +1,15 @@
+name: checks
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fail when a file named FAIL exists
+        run: test ! -e FAIL
