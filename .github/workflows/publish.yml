@@ -1,7 +1,8 @@
 name: publish
 # Starts when a merged change edits release.json. The job then waits for the
 # publisher's approval on the "stable" environment. Only after that approval
-# does it receive the key that may create a version tag.
+# does it receive the key of the publishing bot, the one identity allowed to
+# create a version tag.
 on:
   push:
     branches: [main]
@@ -13,16 +14,20 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment: stable
-    permissions:
-      contents: write
     steps:
+      - name: Get the publishing bot's one-hour token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.PUBLISH_APP_ID }}
+          private-key: ${{ secrets.PUBLISH_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ssh-key: ${{ secrets.PUBLISH_DEPLOY_KEY }}
+          token: ${{ steps.app.outputs.token }}
       - name: Tag and release exactly the tested commit
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           version=$(python3 -c 'import json; print(json.load(open("release.json"))["version"])')
           commit=$(python3 -c 'import json; print(json.load(open("release.json"))["tested_commit"])')
