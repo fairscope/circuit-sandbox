@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Fail when a file named FAIL exists
         run: test ! -e FAIL
+      - name: Run the unit tests
+        run: node --test frontend/
   kind:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
